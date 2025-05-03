@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Live Output for Multiple Languages</title>
+  <style>
+    body {
+      font-family: monospace;
+      background: #1e1e1e;
+      color: #d4d4d4;
+      padding: 20px;
+      max-width: 800px;
+      margin: 0 auto;
+    }
+    h2, h3 {
+      color: #9cdcfe;
+      border-bottom: 1px solid #444;
+      padding-bottom: 10px;
+    }
+    .output-container {
+      background: #0e0e0e;
+      padding: 15px;
+      border-radius: 5px;
+      min-height: 150px;
+      white-space: pre-wrap;
+      overflow-wrap: break-word;
+      margin-bottom: 30px;
+    }
+    .error {
+      color: #ff6b6b;
+    }
+    .output {
+      color: #6bff6b;
+    }
+    .status {
+      margin-top: 5px;
+      font-size: 0.8em;
+      color: #888;
+    }
+  </style>
+</head>
+<body>
+  <h2>Main Output (Last Changed File)</h2>
+  <div id="output-main" class="output-container output"></div>
+  <div id="status-main" class="status">Waiting for output...</div>
+
+  <h2>All Language Outputs</h2>
+
+  <div>
+    <h3>Java Output</h3>
+    <div id="output-java" class="output-container output"></div>
+    <div id="status-java" class="status">Waiting for Java output...</div>
+  </div>
+
+  <div>
+    <h3>Python Output</h3>
+    <div id="output-python" class="output-container output"></div>
+    <div id="status-python" class="status">Waiting for Python output...</div>
+  </div>
+
+  <div>
+    <h3>C++ Output</h3>
+    <div id="output-cpp" class="output-container output"></div>
+    <div id="status-cpp" class="status">Waiting for C++ output...</div>
+  </div>
+
+  <div>
+    <h3>JavaScript Output</h3>
+    <div id="output-javascript" class="output-container output"></div>
+    <div id="status-javascript" class="status">Waiting for JavaScript output...</div>
+  </div>
+
+  <script>
+    const outputs = {
+      java: {
+        outputDiv: document.getElementById('output-java'),
+        statusDiv: document.getElementById('status-java')
+      },
+      python: {
+        outputDiv: document.getElementById('output-python'),
+        statusDiv: document.getElementById('status-python')
+      },
+      cpp: {
+        outputDiv: document.getElementById('output-cpp'),
+        statusDiv: document.getElementById('status-cpp')
+      },
+      javascript: {
+        outputDiv: document.getElementById('output-javascript'),
+        statusDiv: document.getElementById('status-javascript')
+      }
+    };
+
+    const mainOutputDiv = document.getElementById('output-main');
+    const mainStatusDiv = document.getElementById('status-main');
+
+    let lastChangedLang = null;
+
+    const evtSource = new EventSource('/events');
+
+    function updateOutput(lang, message, isError) {
+      if (outputs[lang]) {
+        const className = isError ? 'error' : 'output';
+        outputs[lang].outputDiv.innerHTML = `<div class="${className}">${message}</div>`;
+        outputs[lang].statusDiv.textContent = `${isError ? 'Error occurred' : 'Last updated'} at ${new Date().toLocaleTimeString()}`;
+      }
+    }
+
+    evtSource.addEventListener('output', event => {
+      const data = JSON.parse(event.data);
+      const lang = data.lang;
+      const message = data.message;
+
+      // Update the specific language output
+      updateOutput(lang, message, false);
+
+      // Update main output if this is the last changed language
+      lastChangedLang = lang;
+      mainOutputDiv.innerHTML = `<div class="output">${message}</div>`;
+      mainStatusDiv.textContent = `Last updated: ${new Date().toLocaleTimeString()}`;
+    });
+
+    evtSource.addEventListener('error', event => {
+      const data = JSON.parse(event.data);
+      const lang = data.lang;
+      const message = data.message;
+
+      // Update the specific language output with error
+      updateOutput(lang, message, true);
+
+      // Update main output if this is the last changed language
+      lastChangedLang = lang;
+      mainOutputDiv.innerHTML = `<div class="error">ERROR:<br>${message}</div>`;
+      mainStatusDiv.textContent = `Error occurred at ${new Date().toLocaleTimeString()}`;
+    });
+
+    evtSource.onerror = () => {
+      Object.values(outputs).forEach(({ statusDiv }) => {
+        statusDiv.textContent = 'Connection error. Reconnecting...';
+      });
+      mainStatusDiv.textContent = 'Connection error. Reconnecting...';
+    };
+  </script>
+</body>
+</html>
